@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SingRoom Karaoke</title>
+<meta name="description" content="Free browser karaoke: load your song and synced lyrics, sing with mic reverb, record your take.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a night out, warm and playful, never cluttered
+   IDEA: the lyric screen in a karaoke bar, framed by a velvet stage curtain
+   PICTURE: the curtain stage itself, lyrics filling gold as you sing
+   COLOUR and TYPE: velvet red dominant, cream support, spotlight gold accent; Bungee marquee + Figtree
+   LAYOUT: stage first and wide, transport under it, three working panels, quiet footer */
+:root{color-scheme:light dark;--bg:light-dark(#fbf3ea,#1a0a0f);--ink:light-dark(#2a0d14,#fbeee0);--mute:light-dark(#7a5a60,#bfa1a6);--panel:light-dark(#fffaf4,#26111a);--line:light-dark(#ead6c6,#40202b);--red:light-dark(#9b1533,#c2264a);--gold:#ffc93c;--sung:#ffd23f;--unsung:#fff4e4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-block:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1240px;margin:0 auto}
+.brand{font:400 28px/1 Bungee,Impact,sans-serif;color:var(--red);text-decoration:none}
+nav{display:flex;gap:4px;flex-wrap:wrap}nav a{color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:999px;font-weight:600}nav a:hover{background:var(--line)}
+h2{font:800 22px/1.2 Figtree,sans-serif;margin:0 0 6px}p{margin:0 0 12px}.small{font-size:14px;color:var(--mute)}
+#stage{position:relative;min-height:clamp(360px,56vh,600px);border-radius:20px;overflow:hidden;color:var(--unsung);display:grid;place-items:center;padding:78px 5vw 64px;
+background:radial-gradient(ellipse 46% 58% at 50% 48%,rgba(255,214,150,.24),transparent 72%),repeating-linear-gradient(90deg,rgba(0,0,0,.30) 0 8px,rgba(255,255,255,.05) 8px 26px,rgba(0,0,0,.30) 26px 40px),linear-gradient(#80112b,#3e0613);box-shadow:0 18px 40px -18px rgba(60,0,15,.6)}
+#stage::before{content:"";position:absolute;inset:0 0 auto;height:40px;background:radial-gradient(circle at 50% 0,#a8203d 0 66%,#ffc93c 67% 71%,transparent 72%) 0 0/64px 40px repeat-x}
+#stage::after{content:"";position:absolute;left:10%;right:10%;bottom:-40px;height:90px;background:radial-gradient(ellipse at 50% 0,rgba(255,201,60,.28),transparent 70%);pointer-events:none}
+#stage:fullscreen{border-radius:0;min-height:100vh}
+.meta{position:absolute;top:50px;left:22px;right:22px;display:flex;justify-content:space-between;gap:12px;font-size:14px;z-index:1}
+.meta b{display:block;font-size:16px}.chip{background:rgba(0,0,0,.35);border:1px solid rgba(255,201,60,.5);border-radius:999px;padding:6px 12px;white-space:nowrap;align-self:start}
+#lyr{width:100%;max-width:1000px;text-align:center;z-index:1}
+.ln{font-weight:800;line-height:1.15;text-wrap:balance;margin:0}
+.prev{font-size:clamp(15px,2vw,20px);opacity:.42;min-height:1.2em}
+.now{font-size:clamp(28px,5.4vw,62px);margin:.3em 0;min-height:1.2em;text-shadow:0 2px 18px rgba(0,0,0,.35)}
+.now.pop{animation:pop .35s ease-out}@keyframes pop{from{opacity:.2;transform:translateY(8px) scale(.97)}}
+.nx{font-size:clamp(18px,2.6vw,28px);opacity:.78;min-height:1.2em}.nx2{font-size:clamp(15px,1.8vw,19px);opacity:.42;min-height:1.2em}
+.w{background:linear-gradient(90deg,var(--sung) var(--p,0%),var(--unsung) var(--p,0%));-webkit-background-clip:text;background-clip:text;color:transparent}
+.music{color:var(--gold);font-style:italic;font-weight:600}
+#dots{height:22px;display:flex;justify-content:center;gap:10px;margin-bottom:6px}#dots i{width:14px;height:14px;border-radius:50%;background:var(--gold);box-shadow:0 0 12px var(--gold)}
+#bar{position:absolute;left:0;bottom:0;height:5px;background:var(--gold);width:0;z-index:2}
+#empty,#upnext{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px;padding:24px;z-index:3;background:rgba(40,3,12,.55)}
+#empty h1{font:400 clamp(30px,5vw,50px)/1.05 Bungee,Impact,sans-serif;margin:0;color:var(--gold);text-wrap:balance}
+#empty p,#upnext p{max-width:460px;margin:0 auto}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.center{justify-content:center}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);font:600 15px Figtree,sans-serif;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--red)}.btn:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pri{background:var(--red);border-color:var(--red);color:#fff}.gold{background:var(--gold);border-color:var(--gold);color:#2a0d14}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.transport{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:16px}
+.seek{flex:1 1 260px;display:flex;gap:10px;align-items:center;font-variant-numeric:tabular-nums;font-size:14px}
+input[type=range]{accent-color:var(--red);width:100%;min-height:32px}
+label{font-weight:600;font-size:15px;display:block}
+.ctl{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;margin:8px 0;font-size:15px}.ctl output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=text],textarea{width:100%;font:16px Figtree,sans-serif;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:110px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+input[type=file]{font:15px Figtree,sans-serif;max-width:100%;margin:4px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+.field{margin-bottom:12px}
+#queue{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+#queue li{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+#queue li.on{border-color:var(--red);box-shadow:inset 4px 0 0 var(--red)}
+#queue .n{font:400 18px Bungee,sans-serif;color:var(--red)}#queue .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.tag{font-size:13px;color:var(--mute)}.x{min-height:44px;min-width:44px;padding:0 10px}
+.meter{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:10px 0}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fb36b,var(--gold) 70%,#e2463c)}
+.msg{font-size:14px;color:var(--red);min-height:1em;margin:6px 0}
+#tapLine{font-weight:800;font-size:22px;min-height:1.4em;margin:10px 0;text-wrap:balance}
+#tapBtn{width:100%;min-height:72px;font-size:20px}
+.drop{outline:3px dashed var(--gold);outline-offset:-10px}
+footer{border-top:1px solid var(--line);margin-top:20px}footer .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}
+kbd{font:13px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px}
+@media(max-width:600px){.meta{flex-direction:column}.ctl{grid-template-columns:6.5em minmax(0,1fr) 3em}#stage{padding-top:110px}}
+@media(prefers-reduced-motion:reduce){.now.pop{animation:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <a class="brand" href="#">SingRoom</a>
+  <nav><a href="#stage">Stage</a><a href="#songs">Songs</a><a href="#mic">Mic</a><a href="#sync">Sync lyrics</a><a href="#help">Help</a></nav>
+</header>
+
+<main>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div id="stage" tabindex="-1" aria-label="Lyrics screen">
+    <div class="meta"><div><b id="mTitle">No song loaded</b><span id="mArtist"></span></div><span class="chip" id="mSinger" hidden></span></div>
+    <div id="lyr" aria-live="off">
+      <p class="ln prev" id="l0"></p><div id="dots"></div><p class="ln now" id="l1"></p><p class="ln nx" id="l2"></p><p class="ln nx2" id="l3"></p>
+    </div>
+    <div id="bar"></div>
+    <div id="empty"><h1>Grab the mic</h1><p>Add a song with its lyrics file, or try the built-in demo track to see how it works.</p>
+      <div class="row center"><button class="btn gold" id="demoBtn">Play the demo</button><a class="btn" href="#songs" style="display:inline-grid;place-items:center;text-decoration:none;color:#fff;background:transparent;border-color:rgba(255,255,255,.5)">Add a song</a></div></div>
+    <div id="upnext" hidden><p id="upText"></p><div class="row center"><button class="btn gold" id="nextBtn2">Next singer</button><button class="btn" id="againBtn">Sing it again</button></div></div>
+  </div>
+
+  <div class="transport">
+    <button class="btn pri" id="play" disabled>Play</button>
+    <button class="btn" id="back" disabled aria-label="Back 5 seconds">−5s</button>
+    <button class="btn" id="fwd" disabled aria-label="Forward 5 seconds">+5s</button>
+    <div class="seek"><span id="tNow">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Song position" disabled><span id="tDur">0:00</span></div>
+    <button class="btn" id="vocal" aria-pressed="false" title="Cancels sound panned to the centre, where lead vocals usually sit">Vocal cut</button>
+    <button class="btn" id="full">Full screen</button>
+    <button class="btn" id="nextBtn" disabled>Next singer</button>
+  </div>
+  <div class="row" style="margin-top:10px;gap:8px 18px">
+    <span class="small">Lyrics timing</span><button class="btn" id="offM">Earlier 0.25s</button><button class="btn" id="offP">Later 0.25s</button><span class="small" id="offV">0.00s</span>
+    <span class="small" style="margin-left:auto">Tempo</span><input type="range" id="tempo" min="75" max="125" value="100" style="width:140px" aria-label="Tempo"><span class="small" id="tempoV">100%</span>
+  </div>
+  <audio id="audio" preload="auto"></audio>
+</div></section>
+
+<section class="band"><div class="wrap grid">
+  <div class="card" id="songs">
+    <h2>Songs and queue</h2>
+    <p class="small">Pick a music file and its lyrics. Timed <b>.lrc</b> files scroll in sync; plain text can be synced by tapping. You can also drop a song and its .lrc (same name) anywhere on the page.</p>
+    <form id="addForm">
+      <div class="field"><label for="fAudio">Music or backing track</label><input type="file" id="fAudio" accept="audio/*,video/mp4,video/webm,.mp3,.m4a,.ogg,.wav,.flac" required></div>
+      <div class="field"><label for="fLyr">Lyrics file (.lrc or .txt)</label><input type="file" id="fLyr" accept=".lrc,.txt,text/plain"></div>
+      <div class="field"><label for="fPaste">…or paste lyrics</label><textarea id="fPaste" placeholder="[00:12.30]First line&#10;[00:16.80]Second line&#10;or just plain lines to tap-sync later"></textarea></div>
+      <div class="field"><label for="fSinger">Singer</label><input type="text" id="fSinger" placeholder="Who's singing?" autocomplete="off"></div>
+      <button class="btn pri" type="submit">Add to queue</button>
+    </form>
+    <ol id="queue"></ol>
+  </div>
+
+  <div class="card" id="mic">
+    <h2>Mic and effects</h2>
+    <p class="small">Use headphones if you turn on monitoring, or the speakers will feed back.</p>
+    <div class="row"><button class="btn pri" id="micBtn">Turn on mic</button><label class="row" style="gap:6px;font-weight:400"><input type="checkbox" id="mon"> Hear myself</label><label class="row" style="gap:6px;font-weight:400"><input type="checkbox" id="echo" checked> Echo cancel</label></div>
+    <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
+    <div class="ctl"><label for="micVol">Mic volume</label><input type="range" id="micVol" min="0" max="200" value="100"><output id="micVolV">100%</output></div>
+    <div class="ctl"><label for="rev">Reverb</label><input type="range" id="rev" min="0" max="100" value="35"><output id="revV">35%</output></div>
+    <div class="ctl"><label for="musVol">Music volume</label><input type="range" id="musVol" min="0" max="100" value="90"><output id="musVolV">90%</output></div>
+    <p class="msg" id="micMsg"></p>
+    <h2 style="margin-top:18px">Record your take</h2>
+    <p class="small">Records the music plus your mic together.</p>
+    <div class="row"><button class="btn" id="recBtn">Start recording</button><span id="recT" class="small"></span></div>
+    <audio id="take" controls hidden style="width:100%;margin-top:12px"></audio>
+    <a id="takeDl" class="small" hidden>Download recording</a>
+  </div>
+
+  <div class="card" id="sync">
+    <h2>Tap to sync lyrics</h2>
+    <p class="small">For songs with plain lyrics. Press start, then tap the button (or <kbd>Space</kbd>) the moment each line begins. You get an .lrc file to reuse.</p>
+    <div class="row"><button class="btn pri" id="syncStart">Start syncing current song</button><button class="btn" id="syncUndo" disabled>Undo tap</button></div>
+    <p id="tapLine" aria-live="polite"></p>
+    <button class="btn gold" id="tapBtn" disabled>Tap: line starts now</button>
+    <p class="msg" id="syncMsg"></p>
+    <label for="lrcOut" style="margin-top:12px">LRC output</label>
+    <textarea id="lrcOut" readonly placeholder="Your timed lyrics appear here"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn" id="copyLrc">Copy</button><a class="btn" id="dlLrc" style="display:inline-grid;place-items:center;text-decoration:none" hidden>Download .lrc</a></div>
+  </div>
+</div></section>
+</main>
+
+<footer class="band" id="help"><div class="wrap">
+  <div><h2>How it works</h2><p class="small">Everything runs in your browser. Songs, lyrics and recordings stay on your device and are never uploaded. Only use music you have the right to play.</p></div>
+  <div><h2>Lyrics files</h2><p class="small">LRC lines look like <code>[01:02.50]Line of lyrics</code>. Word-timed LRC (<code>&lt;01:02.50&gt;word</code>) fills word by word. No LRC? Paste plain lines and tap-sync them.</p></div>
+  <div><h2>Keys</h2><p class="small"><kbd>Space</kbd> play or pause · <kbd>←</kbd> <kbd>→</kbd> skip 5s · <kbd>F</kbd> full screen. Vocal cut works best on studio stereo mixes. Demo track and lyrics are original, generated in your browser.</p></div>
+</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const A=$('#audio');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mmss=t=>{t=Math.max(0,t||0);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
+const lrcTime=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=(t-m*60).toFixed(2).padStart(5,'0');return String(m).padStart(2,'0')+':'+s};
+const store={get(k,d){try{const v=localStorage.getItem('sr_'+k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem('sr_'+k,v)}catch(e){}}};
+
+let ctx,src,dryG,cutG,bassG,master,recDest,mic=null,rec=null,recChunks=[],recStart=0;
+let songs=[],cur=-1,offset=0,shown=-2,wordEls=[],sync=null;
+
+/* ---------- LRC ---------- */
+function parseLRC(txt){
+  const meta={},lines=[];let off=0;
+  for(const raw of txt.split(/\r?\n/)){
+    const tags=[...raw.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
+    const m=raw.trim().match(/^\[(ti|ar|al|offset|by):(.*)\]$/i);
+    if(m&&!tags.length){if(m[1].toLowerCase()==='offset')off=(+m[2]||0)/1000;else meta[m[1].toLowerCase()]=m[2].trim();continue}
+    if(!tags.length)continue;
+    let body=raw.replace(/\[\d+:\d+(?:[.:]\d+)?\]/g,'');let words=null;
+    if(/<\d+:\d+/.test(body)){words=[];const re=/<(\d+):(\d+(?:\.\d+)?)>([^<]*)/g;let w;while((w=re.exec(body)))if(w[3].trim())words.push({t:(+w[1])*60+parseFloat(w[2])-off,w:w[3].trim()});body=words.map(x=>x.w).join(' ')}
+    for(const t of tags)lines.push({t:(+t[1])*60+parseFloat(t[2].replace(':','.'))-off,text:body.trim(),words});
+  }
+  lines.sort((a,b)=>a.t-b.t);
+  lines.forEach((l,i)=>{const nt=lines[i+1]?lines[i+1].t:l.t+8;l.end=Math.min(nt-.1,l.t+Math.max(1.6,l.text.length*.12+1));
+    if(l.words&&l.words.length)l.ws=l.words.map((w,j)=>({w:w.w,s:w.t,e:l.words[j+1]?l.words[j+1].t:Math.max(w.t+.3,l.end)}));
+    else{const ws=l.text.split(/\s+/).filter(Boolean),tot=ws.reduce((a,w)=>a+w.length+1,0)||1;let s=l.t;l.ws=ws.map(w=>{const d=(l.end-l.t)*(w.length+1)/tot,o={w,s,e:s+d};s+=d;return o})}});
+  return{meta,lines};
+}
+function toLRC(s){return(s.title?`[ti:${s.title}]\n`:'')+(s.artist?`[ar:${s.artist}]\n`:'')+s.lines.map(l=>`[${lrcTime(l.t)}]${l.text}`).join('\n')+'\n'}
+
+/* ---------- audio graph ---------- */
+function ensureCtx(){
+  if(ctx){if(ctx.state==='suspended')ctx.resume();return ctx}
+  ctx=new(window.AudioContext||window.webkitAudioContext)();
+  src=ctx.createMediaElementSource(A);master=ctx.createGain();recDest=ctx.createMediaStreamDestination();
+  master.connect(ctx.destination);master.connect(recDest);
+  dryG=ctx.createGain();src.connect(dryG);dryG.connect(master);
+  const sp=ctx.createChannelSplitter(2),l=ctx.createGain(),r=ctx.createGain();r.gain.value=-1;src.connect(sp);sp.connect(l,0);sp.connect(r,1);
+  cutG=ctx.createGain();cutG.gain.value=0;l.connect(cutG);r.connect(cutG);cutG.connect(master);
+  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=170;src.connect(lp);bassG=ctx.createGain();bassG.gain.value=0;lp.connect(bassG);bassG.connect(master);
+  setVocal($('#vocal').getAttribute('aria-pressed')==='true');setMusicVol();
+  return ctx;
+}
+function setVocal(on){$('#vocal').setAttribute('aria-pressed',on);if(!ctx)return;const t=ctx.currentTime;dryG.gain.setTargetAtTime(on?0:1,t,.05);cutG.gain.setTargetAtTime(on?1:0,t,.05);bassG.gain.setTargetAtTime(on?.9:0,t,.05)}
+function setMusicVol(){const v=$('#musVol').value/100;$('#musVolV').textContent=Math.round(v*100)+'%';if(master)master.gain.value=v;else A.volume=v;store.set('mus',$('#musVol').value)}
+
+/* ---------- queue ---------- */
+function addSong(o){songs.push(o);renderQueue();if(cur<0)loadSong(songs.length-1)}
+function renderQueue(){
+  $('#queue').innerHTML=songs.map((s,i)=>`<li class="${i===cur?'on':''}"><span class="n">${i+1}</span><div><div class="t">${esc(s.title)}</div><div class="tag">${esc(s.singer||'Anyone')} · ${s.lines.length?'synced lyrics':s.plain?'needs tap-sync':'no lyrics'}</div></div><div class="row" style="gap:6px"><button class="btn x" data-play="${i}" aria-label="Sing ${esc(s.title)}">Sing</button><button class="btn x" data-del="${i}" aria-label="Remove ${esc(s.title)}">✕</button></div></li>`).join('')||'<li class="small" style="display:block">Queue is empty.</li>';
+  $('#nextBtn').disabled=!(cur>=0&&cur<songs.length-1);
+}
+$('#queue').addEventListener('click',e=>{const p=e.target.closest('[data-play]'),d=e.target.closest('[data-del]');
+  if(p){loadSong(+p.dataset.play);playNow()}
+  if(d){const i=+d.dataset.del;URL.revokeObjectURL(songs[i].url);songs.splice(i,1);if(i===cur){cur=-1;A.removeAttribute('src');if(songs.length)loadSong(Math.min(i,songs.length-1));else resetStage()}else if(i<cur)cur--;renderQueue()}});
+function loadSong(i){
+  if(!songs[i])return;cur=i;const s=songs[i];stopSync();A.src=s.url;A.load();offset=0;$('#offV').textContent='0.00s';shown=-2;
+  $('#mTitle').textContent=s.title;$('#mArtist').textContent=s.artist||'';const sg=$('#mSinger');sg.hidden=!s.singer;sg.textContent='Now singing: '+(s.singer||'');
+  $('#empty').hidden=true;$('#upnext').hidden=true;['#play','#back','#fwd','#seek'].forEach(q=>$(q).disabled=false);renderQueue();
+  if(!s.lines.length)setLines('',s.plain?'Lyrics not synced yet':'No lyrics for this song',s.plain?'Use “Tap to sync lyrics” below':'Just sing along','');
+}
+function resetStage(){$('#empty').hidden=false;$('#mTitle').textContent='No song loaded';$('#mArtist').textContent='';$('#mSinger').hidden=true;setLines('','','','');['#play','#back','#fwd','#seek'].forEach(q=>$(q).disabled=true)}
+async function readLyrics(file,text){const t=file?await file.text():text||'';if(!t.trim())return{lines:[],plain:null,meta:{}};
+  const p=parseLRC(t);if(p.lines.length)return{lines:p.lines,plain:null,meta:p.meta};
+  return{lines:[],plain:t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),meta:{}}}
+const baseName=n=>n.replace(/\.[^.]+$/,'');
+$('#addForm').addEventListener('submit',async e=>{e.preventDefault();const f=$('#fAudio').files[0];if(!f)return;
+  const ly=await readLyrics($('#fLyr').files[0],$('#fPaste').value);
+  addSong({title:ly.meta.ti||baseName(f.name),artist:ly.meta.ar||'',singer:$('#fSinger').value.trim(),url:URL.createObjectURL(f),lines:ly.lines,plain:ly.plain});
+  e.target.reset();});
+document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
+document.addEventListener('drop',async e=>{e.preventDefault();document.body.classList.remove('drop');const fs=[...e.dataTransfer.files];
+  const lyr=fs.filter(f=>/\.(lrc|txt)$/i.test(f.name));
+  for(const f of fs.filter(f=>/^(audio|video)\//.test(f.type)||/\.(mp3|m4a|ogg|wav|flac|webm|mp4)$/i.test(f.name))){
+    const match=lyr.find(l=>baseName(l.name).toLowerCase()===baseName(f.name).toLowerCase())||(lyr.length===1?lyr[0]:null);
+    const ly=await readLyrics(match,'');addSong({title:ly.meta.ti||baseName(f.name),artist:ly.meta.ar||'',singer:'',url:URL.createObjectURL(f),lines:ly.lines,plain:ly.plain})}});
+
+/* ---------- transport ---------- */
+async function playNow(){ensureCtx();try{await A.play()}catch(err){}}
+$('#play').onclick=()=>{if(A.paused)playNow();else A.pause()};
+A.addEventListener('play',()=>$('#play').textContent='Pause');A.addEventListener('pause',()=>$('#play').textContent='Play');
+$('#back').onclick=()=>A.currentTime=Math.max(0,A.currentTime-5);$('#fwd').onclick=()=>A.currentTime=Math.min(A.duration||0,A.currentTime+5);
+$('#seek').addEventListener('input',e=>{if(A.duration)A.currentTime=e.target.value/1000*A.duration});
+$('#vocal').onclick=()=>{ensureCtx();setVocal($('#vocal').getAttribute('aria-pressed')!=='true')};
+$('#full').onclick=()=>{const st=$('#stage');try{(document.fullscreenElement?document.exitFullscreen():st.requestFullscreen()).catch(()=>{})}catch(e){}};
+const goNext=()=>{if(cur<songs.length-1){loadSong(cur+1);playNow()}};$('#nextBtn').onclick=goNext;$('#nextBtn2').onclick=goNext;
+$('#againBtn').onclick=()=>{$('#upnext').hidden=true;A.currentTime=0;playNow()};
+const nudge=d=>{offset=Math.round((offset+d)*100)/100;$('#offV').textContent=(offset>0?'+':'')+offset.toFixed(2)+'s'};
+$('#offM').onclick=()=>nudge(.25);$('#offP').onclick=()=>nudge(-.25);
+$('#tempo').addEventListener('input',e=>{A.playbackRate=e.target.value/100;A.preservesPitch=true;$('#tempoV').textContent=e.target.value+'%'});
+A.addEventListener('loadedmetadata',()=>{$('#tDur').textContent=mmss(A.duration);A.playbackRate=$('#tempo').value/100});
+A.addEventListener('ended',()=>{if(sync){finishSync();return}const n=songs[cur+1];$('#upText').textContent=n?`Up next: ${n.singer?n.singer+' with ':''}“${n.title}”`:'That’s the end of the queue. Add another song?';$('#nextBtn2').hidden=!n;$('#upnext').hidden=false});
+$('#musVol').addEventListener('input',setMusicVol);
+
+/* ---------- lyrics render ---------- */
+function lineHTML(l){if(!l)return'';if(!l.text)return'<span class="music">~ music ~</span>';return l.ws.map((w,j)=>`<span class="w" data-j="${j}">${esc(w.w)}</span>`).join(' ')}
+function setLines(a,b,c,d){$('#l0').textContent=a;$('#l1').textContent=b;$('#l2').textContent=c;$('#l3').textContent=d;wordEls=[]}
+function show(i,L){
+  $('#l0').innerHTML=L[i-1]?.text?esc(L[i-1].text):'';
+  const now=$('#l1');now.innerHTML=i<0?'<span class="music">Get ready…</span>':lineHTML(L[i]);
+  now.classList.remove('pop');void now.offsetWidth;now.classList.add('pop');
+  $('#l2').innerHTML=L[i+1]?.text?esc(L[i+1].text):'';$('#l3').innerHTML=L[i+2]?.text?esc(L[i+2].text):'';
+  wordEls=[...now.querySelectorAll('.w')];
+}
+function tick(){
+  requestAnimationFrame(tick);
+  if(cur<0)return;const s=songs[cur];const d=A.duration||0;
+  $('#tNow').textContent=mmss(A.currentTime);if(d){if(document.activeElement!==$('#seek'))$('#seek').value=A.currentTime/d*1000;$('#bar').style.width=(A.currentTime/d*100)+'%'}
+  if(sync||!s.lines.length){$('#dots').innerHTML='';return}
+  const t=A.currentTime+offset,L=s.lines;let i=-1;for(let k=0;k<L.length;k++){if(L[k].t<=t)i=k;else break}
+  if(i!==shown){shown=i;show(i,L)}
+  if(i>=0&&L[i].ws)wordEls.forEach((el,j)=>{const w=L[i].ws[j];el.style.setProperty('--p',Math.max(0,Math.min(1,(t-w.s)/(w.e-w.s)))*100+'%')});
+  const nx=L[i+1];let n=0;
+  if(nx&&nx.text){const left=nx.t-t,gapStart=i<0?0:L[i].end;if(left>0&&left<=3&&nx.t-gapStart>4)n=Math.ceil(left)}
+  const dots=$('#dots');if(dots.childElementCount!==n)dots.innerHTML='<i></i>'.repeat(n);
+}
+requestAnimationFrame(tick);
+
+/* ---------- mic ---------- */
+function impulse(sec){const n=ctx.sampleRate*sec,b=ctx.createBuffer(2,n,ctx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}return b}
+function applyMic(){const v=$('#micVol').value,r=$('#rev').value;$('#micVolV').textContent=v+'%';$('#revV').textContent=r+'%';store.set('mic',v);store.set('rev',r);
+  if(!mic)return;mic.gain.gain.value=v/100;mic.wet.gain.value=r/100*1.4;mic.dry.gain.value=1-r/250;mic.mon.gain.value=$('#mon').checked?1:0}
+async function micOn(){
+  ensureCtx();$('#micMsg').textContent='';let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:$('#echo').checked,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){$('#micMsg').textContent='The microphone is blocked here. Allow it in the browser (the site must be on https), then try again.';return}
+  const m={stream,node:ctx.createMediaStreamSource(stream),gain:ctx.createGain(),dry:ctx.createGain(),wet:ctx.createGain(),conv:ctx.createConvolver(),out:ctx.createGain(),mon:ctx.createGain(),an:ctx.createAnalyser()};
+  m.conv.buffer=impulse(2.4);m.node.connect(m.gain);m.gain.connect(m.an);m.gain.connect(m.dry);m.gain.connect(m.conv);m.conv.connect(m.wet);m.dry.connect(m.out);m.wet.connect(m.out);m.out.connect(recDest);m.out.connect(m.mon);m.mon.connect(ctx.destination);
+  mic=m;applyMic();$('#micBtn').textContent='Turn off mic';$('#micBtn').setAttribute('aria-pressed','true');
+  const buf=new Uint8Array(m.an.fftSize);(function meter(){if(mic!==m)return;m.an.getByteTimeDomainData(buf);let pk=0;for(const x of buf)pk=Math.max(pk,Math.abs(x-128));$('#lvl').style.width=Math.min(100,pk/128*140)+'%';requestAnimationFrame(meter)})();
+}
+function micOff(){if(!mic)return;mic.stream.getTracks().forEach(t=>t.stop());mic.out.disconnect();mic=null;$('#lvl').style.width='0';$('#micBtn').textContent='Turn on mic';$('#micBtn').setAttribute('aria-pressed','false')}
+$('#micBtn').onclick=()=>mic?micOff():micOn();
+['#micVol','#rev'].forEach(q=>$(q).addEventListener('input',applyMic));$('#mon').addEventListener('change',applyMic);
+$('#echo').addEventListener('change',()=>{if(mic){micOff();micOn()}});
+
+/* ---------- recording ---------- */
+$('#recBtn').onclick=()=>{
+  ensureCtx();if(rec){rec.stop();return}
+  if(!window.MediaRecorder){$('#micMsg').textContent='This browser cannot record audio.';return}
+  try{rec=new MediaRecorder(recDest.stream)}catch(e){$('#micMsg').textContent='Recording is not available here.';return}
+  recChunks=[];rec.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
+  rec.onstop=()=>{const type=rec.mimeType||'audio/webm',b=new Blob(recChunks,{type}),u=URL.createObjectURL(b),ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
+    $('#take').src=u;$('#take').hidden=false;const a=$('#takeDl');a.href=u;a.download=`singroom-${(songs[cur]?.title||'take').replace(/[^\w-]+/g,'_')}.${ext}`;a.hidden=false;rec=null;$('#recBtn').textContent='Start recording';$('#recT').textContent=''};
+  rec.start(250);recStart=Date.now();$('#recBtn').textContent='Stop recording';
+  if(!mic)$('#micMsg').textContent='Recording music only. Turn on the mic to record your voice too.';
+  (function rt(){if(!rec)return;$('#recT').textContent='● '+mmss((Date.now()-recStart)/1000);setTimeout(rt,500)})();
+};
+
+/* ---------- tap sync ---------- */
+function stopSync(){sync=null;$('#tapBtn').disabled=true;$('#syncUndo').disabled=true;$('#tapLine').textContent=''}
+function showTap(){const s=songs[cur];$('#tapLine').textContent=sync.i<sync.lines.length?`Next: ${sync.lines[sync.i]}`:'All lines tapped. Finishing…';setLines('',sync.lines[sync.i-1]||'Tap when the first line starts',sync.lines[sync.i]||'','');$('#syncUndo').disabled=!sync.i}
+$('#syncStart').onclick=()=>{
+  const s=songs[cur];$('#syncMsg').textContent='';
+  if(!s){$('#syncMsg').textContent='Load a song first.';return}
+  const lines=s.plain||s.lines.filter(l=>l.text).map(l=>l.text);
+  if(!lines.length){$('#syncMsg').textContent='This song has no lyrics. Add one with pasted lyrics.';return}
+  sync={lines,i:0,times:[]};A.currentTime=0;offset=0;$('#tapBtn').disabled=false;showTap();playNow();$('#tapBtn').focus();
+};
+function tap(){if(!sync)return;sync.times[sync.i]=A.currentTime;sync.i++;if(sync.i>=sync.lines.length)finishSync();else showTap()}
+$('#tapBtn').onclick=tap;
+$('#syncUndo').onclick=()=>{if(!sync||!sync.i)return;sync.i--;A.currentTime=Math.max(0,(sync.times[sync.i]||0)-3);showTap()};
+function finishSync(){
+  if(!sync)return;const s=songs[cur],n=sync.i,total=sync.lines.length;if(!n){stopSync();return}
+  let txt=sync.lines.slice(0,n).map((l,k)=>`[${lrcTime(sync.times[k])}]${l}`).join('\n');txt+=`\n[${lrcTime(sync.times[n-1]+6)}]`;
+  const p=parseLRC(txt);s.lines=p.lines;s.plain=n<sync.lines.length?sync.lines:null;
+  stopSync();A.pause();shown=-2;const out=toLRC(s);$('#lrcOut').value=out;
+  const a=$('#dlLrc');a.href=URL.createObjectURL(new Blob([out],{type:'text/plain'}));a.download=s.title.replace(/[^\w-]+/g,'_')+'.lrc';a.hidden=false;
+  $('#syncMsg').textContent=n<total?`Synced ${n} of ${total} lines (song ended first). Start again to finish.`:`Synced ${n} lines. Press Play to sing with them.`;renderQueue();
+}
+$('#copyLrc').onclick=async()=>{try{await navigator.clipboard.writeText($('#lrcOut').value);$('#syncMsg').textContent='Copied.'}catch(e){$('#lrcOut').select();$('#syncMsg').textContent='Select all and copy.'}};
+
+/* ---------- keys ---------- */
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input[type=text],textarea,select'))return;
+  if(sync&&(e.code==='Space'||e.code==='Enter')){e.preventDefault();tap();return}
+  if(cur<0)return;
+  if(e.code==='Space'&&!e.target.closest('button,a,input')){e.preventDefault();$('#play').click()}
+  else if(e.code==='ArrowLeft'&&!e.target.closest('input')){$('#back').click()}
+  else if(e.code==='ArrowRight'&&!e.target.closest('input')){$('#fwd').click()}
+  else if(e.key==='f'||e.key==='F'){$('#full').click()}
+});
+
+/* ---------- demo song: original backing track rendered in the browser ---------- */
+function wav(buf){const ch=buf.numberOfChannels,n=buf.length,sr=buf.sampleRate,dv=new DataView(new ArrayBuffer(44+n*ch*2));
+  const ws=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i))};
+  ws(0,'RIFF');dv.setUint32(4,36+n*ch*2,true);ws(8,'WAVE');ws(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,ch,true);dv.setUint32(24,sr,true);dv.setUint32(28,sr*ch*2,true);dv.setUint16(32,ch*2,true);dv.setUint16(34,16,true);ws(36,'data');dv.setUint32(40,n*ch*2,true);
+  const data=[...Array(ch)].map((_,c)=>buf.getChannelData(c));let o=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const v=Math.max(-1,Math.min(1,data[c][i]));dv.setInt16(o,v<0?v*32768:v*32767,true);o+=2}
+  return new Blob([dv],{type:'audio/wav'})}
+async function makeDemo(){
+  const sr=22050,beat=.6,bar=beat*4,bars=19,oc=new OfflineAudioContext(2,Math.ceil(sr*(bars*bar+1.5)),sr);
+  const out=oc.createDynamicsCompressor();out.connect(oc.destination);
+  const noise=oc.createBuffer(1,sr*.2,sr),nd=noise.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+  const chords=[[130.81,164.81,196],[123.47,146.83,196],[110,130.81,164.81],[110,130.81,174.61]],roots=[65.41,98,110,87.31];
+  const env=(g,t,peak,a,len)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+len)};
+  const hit=(t,f,type,peak,len,fType,fq)=>{const s=oc.createBufferSource();s.buffer=noise;const f2=oc.createBiquadFilter();f2.type=fType;f2.frequency.value=fq;const g=oc.createGain();env(g,t,peak,.002,len);s.connect(f2);f2.connect(g);g.connect(out);s.start(t);s.stop(t+len)};
+  for(let b=0;b<bars;b++){
+    const t0=b*bar,last=b===bars-1,c=last?0:b%4,len=last?bar+1.2:bar;
+    chords[c].forEach((f,k)=>{const o=oc.createOscillator(),g=oc.createGain(),p=oc.createStereoPanner();o.type='triangle';o.frequency.value=f*2;p.pan.value=[-.45,0,.45][k];
+      g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.05,t0+.06);g.gain.setValueAtTime(.05,t0+len-.3);g.gain.linearRampToValueAtTime(0,t0+len);o.connect(g);g.connect(p);p.connect(out);o.start(t0);o.stop(t0+len+.05)});
+    (last?[0]:[0,2,3.5]).forEach(bt=>{const t=t0+bt*beat,o=oc.createOscillator(),g=oc.createGain();o.frequency.value=roots[c];env(g,t,.28,.01,last?1.6:beat*.9);o.connect(g);g.connect(out);o.start(t);o.stop(t+(last?1.7:beat))});
+    if(b>=1&&!last)for(let e=0;e<8;e++){const t=t0+e*beat/2;
+      if(e%4===0){const o=oc.createOscillator(),g=oc.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);env(g,t,.55,.003,.22);o.connect(g);g.connect(out);o.start(t);o.stop(t+.25)}
+      if(e%4===2)hit(t,0,'',.22,.16,'bandpass',1900);
+      hit(t,0,'',e%2?.035:.05,.05,'highpass',7000)}
+  }
+  return URL.createObjectURL(wav(await oc.startRendering()));
+}
+const DEMO=['Lights go down across the room','Someone hands the mic to you','Every word is on the screen','Sing it loud and sing it clean','Off-key notes are welcome here','Your friends will cheer you loud and clear','So take a breath and hit the line','Tonight the spotlight’s yours this time'];
+$('#demoBtn').onclick=async e=>{
+  const b=e.currentTarget;b.disabled=true;b.textContent='Tuning up…';ensureCtx();
+  try{const url=await makeDemo();const lrc=DEMO.map((l,i)=>`[${lrcTime(4.8+i*4.8)}]${l}`).join('\n')+`\n[${lrcTime(43.2)}]`;
+    addSong({title:'Spotlight (demo)',artist:'SingRoom',singer:'You',url,lines:parseLRC(lrc).lines,plain:null});loadSong(songs.length-1);playNow()}
+  catch(err){b.textContent='Demo unavailable in this browser';return}
+  b.disabled=false;b.textContent='Play the demo';
+};
+
+/* ---------- restore settings ---------- */
+$('#micVol').value=store.get('mic',100);$('#rev').value=store.get('rev',35);$('#musVol').value=store.get('mus',90);applyMic();setMusicVol();renderQueue();
+}
+</script>
+</body>
+</html>
